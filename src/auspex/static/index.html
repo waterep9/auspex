@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auspex · 实时风控决策平台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Cpath d='M16 6l8 4v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6z' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M12.5 16.5l2.5 2.5 4.5-5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4f6fa; --panel:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --brand:#1d4ed8; --brand-soft:#dbeafe; --accent:#1d4ed8; --warn:#b45309; --warn-soft:#fef3c7;
+  --bad:#b91c1c; --bad-soft:#fee2e2; --ok:#15803d; --ok-soft:#dcfce7; --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.05);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-decoration:none}
+button{font:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1360px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:.2px}
+.brand .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#1e40af,#3b82f6);display:grid;place-items:center;color:#fff;font-size:15px}
+.brand small{font-weight:500;color:var(--muted);font-size:12px;margin-left:2px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.tab{padding:7px 12px;border-radius:8px;border:0;background:transparent;color:var(--muted);font-weight:600;font-size:13px}
+.tab:hover{background:#f1f5f9;color:var(--ink)}
+.tab.active{background:var(--brand-soft);color:var(--brand)}
+.auth{display:flex;align-items:center;gap:6px}
+.auth input{width:250px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:12px var(--mono)}
+.auth button{padding:7px 12px;border-radius:8px;border:0;background:var(--brand);color:#fff;font-weight:600}
+.main{max-width:1360px;margin:0 auto;padding:20px}
+.panel{display:none}
+.panel.active{display:block}
+.grid{display:grid;gap:14px}
+.cards{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.card .label{font-size:12px;color:var(--muted);font-weight:600}
+.card .value{font-size:26px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.card .hint{font-size:12px;color:var(--muted);margin-top:2px}
+.card.good .value{color:var(--ok)} .card.warn .value{color:var(--warn)} .card.bad .value{color:var(--bad)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow);margin-top:14px}
+.box h3{margin:0 0 12px;font-size:15px;display:flex;align-items:center;gap:8px}
+.box h3 .sub{font-weight:500;color:var(--muted);font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid #eef2f6;vertical-align:top}
+tr:last-child td{border-bottom:0}
+tbody tr.clickable{cursor:pointer}
+tbody tr.clickable:hover{background:#f8fafc}
+.mono{font-family:var(--mono);font-size:12px}
+.muted{color:var(--muted)}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.b-green{background:var(--ok-soft);color:var(--ok)} .b-red{background:var(--bad-soft);color:var(--bad)}
+.b-amber{background:var(--warn-soft);color:var(--warn)} .b-blue{background:#dbeafe;color:#1d4ed8}
+.b-gray{background:#e2e8f0;color:#475569} .b-teal{background:#ccfbf1;color:#0f766e}
+.btn{padding:5px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:12px;color:var(--ink)}
+.btn:hover{background:#f8fafc}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.danger{background:#fff;border-color:#fecaca;color:var(--bad)}
+.btn.sm{padding:3px 8px;font-size:11px}
+input,select,textarea{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #bfdbfe;border-color:var(--brand)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12px;color:#334155}
+.chip.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px}
+.kv div span{color:var(--muted);font-size:12px;display:block}
+.cols{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}
+@media(max-width:980px){.cols{grid-template-columns:1fr}.auth input{width:160px}}
+.bar-row{display:grid;grid-template-columns:96px 1fr 76px;gap:8px;align-items:center;margin:6px 0;font-size:12px}
+.bar{height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#1d4ed8);border-radius:999px}
+pre.json{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;overflow:auto;max-height:380px;font:12px/1.5 var(--mono);margin:8px 0 0}
+.toast{position:fixed;right:18px;bottom:18px;background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;box-shadow:var(--shadow);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:50;max-width:460px}
+.toast.show{opacity:1;transform:none}
+.toast.err{background:#991b1b}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:13px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 10px}
+.form-grid label{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:3px}
+.form-grid input,.form-grid select{width:100%}
+textarea{width:100%;font:12px/1.5 var(--mono);min-height:160px}
+.detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.detail-head h2{margin:0;font-size:19px}
+.split{display:grid;grid-template-columns:340px 1fr;gap:14px}
+@media(max-width:1000px){.split{grid-template-columns:1fr}}
+.list-item{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;background:#fff}
+.list-item:hover{background:#f8fafc}
+.list-item.active{border-color:var(--brand);background:#eff6ff}
+.small{font-size:12px}
+.right{text-align:right}
+.wrap{word-break:break-all}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><span class="logo">A</span>Auspex <small>实时风控决策平台</small></div>
+    <nav class="tabs" id="tabs">
+      <button class="tab" data-tab="overview">总览</button>
+      <button class="tab" data-tab="decisions">决策</button>
+      <button class="tab" data-tab="policies">策略版本</button>
+      <button class="tab" data-tab="lists">名单</button>
+      <button class="tab" data-tab="cases">案件审核</button>
+      <button class="tab" data-tab="simulations">回放仿真</button>
+      <button class="tab" data-tab="audit">审计</button>
+    </nav>
+    <div class="auth">
+      <input id="token" type="password" placeholder="粘贴 API Token（sk_...）" autocomplete="off">
+      <button id="connect">连接</button>
+    </div>
+  </div>
+</header>
+<main class="main">
+  <section class="panel" id="panel-overview"></section>
+  <section class="panel" id="panel-decisions"></section>
+  <section class="panel" id="panel-policies"></section>
+  <section class="panel" id="panel-lists"></section>
+  <section class="panel" id="panel-cases"></section>
+  <section class="panel" id="panel-simulations"></section>
+  <section class="panel" id="panel-audit"></section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const S = { token: localStorage.getItem('auspex_token') || '', tab: 'overview', decisionId: null, policyName: null, caseId: null, simulationId: null, listFilter: '', caseFilter: 'open', decisionFilter: '', policyDraft: null, policySpecView: null, policySim: null, caseDetail: null };
+const $ = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const fmtNum = n => Number(n ?? 0).toLocaleString('zh-CN');
+const fmtTime = ts => ts ? new Date(Number(ts) * 1000).toLocaleString('zh-CN', {hour12:false}) : '-';
+const fmtPct = v => (Number(v || 0) * 100).toFixed(1) + '%';
+const ACTIONS = ['allow','challenge','review','reject'];
+const ACTION_LABEL = {allow:'放行', challenge:'挑战', review:'人工审核', reject:'拒绝'};
+const actionBadge = a => `<span class="badge ${({allow:'b-green',challenge:'b-amber',review:'b-blue',reject:'b-red'})[a]||'b-gray'}">${ACTION_LABEL[a]||esc(a)}</span>`;
+const statusBadge = s => `<span class="badge ${({active:'b-green',draft:'b-blue',shadow:'b-amber',archived:'b-gray',open:'b-amber',confirmed_fraud:'b-red',false_positive:'b-green'})[s]||'b-gray'}">${esc(s)}</span>`;
+const listBadge = t => `<span class="badge ${({blacklist:'b-red',whitelist:'b-green',greylist:'b-amber'})[t]||'b-gray'}">${esc(t)}</span>`;
+
+function toast(msg, isErr=false){ const el=$('#toast'); el.textContent=msg; el.className='toast show'+(isErr?' err':''); clearTimeout(el._t); el._t=setTimeout(()=>el.className='toast', 2800); }
+
+async function api(path, opts={}){
+  const headers = Object.assign({'Content-Type':'application/json'}, opts.headers||{});
+  if (S.token) headers['Authorization'] = 'Bearer ' + S.token;
+  const res = await fetch(path, Object.assign({}, opts, {headers}));
+  const text = await res.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch(e) { body = {message: text}; }
+  if (!res.ok) { const err = new Error((body && (body.message || body.error)) || ('HTTP ' + res.status)); err.status = res.status; err.body = body; throw err; }
+  return body;
+}
+
+// ---------------------------------------------------------------------------
+// 路由
+// ---------------------------------------------------------------------------
+function parseHash(){
+  const raw = (location.hash || '').replace(/^#/, '');
+  if (!raw) return { tab: null, id: null };
+  const [tab, id] = raw.split('/');
+  return { tab: tab || null, id: id ? decodeURIComponent(id) : null };
+}
+function setTab(tab, id=null, push=true){
+  S.tab = tab;
+  const h = '#' + tab + (id ? '/' + encodeURIComponent(id) : '');
+  if (push && location.hash !== h) history.pushState(null, '', h);
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  $$('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+  refreshTab(tab, id);
+}
+function currentHashId(){ return parseHash().id; }
+
+function refreshTab(tab, id=null){
+  if (!S.token) { renderNeedToken(tab); return; }
+  if (tab === 'overview') loadOverview();
+  else if (tab === 'decisions') loadDecisions(id);
+  else if (tab === 'policies') loadPolicies(id);
+  else if (tab === 'lists') loadLists();
+  else if (tab === 'cases') loadCases(id);
+  else if (tab === 'simulations') loadSimulations(id);
+  else if (tab === 'audit') loadAudit();
+}
+function renderNeedToken(tab){
+  const el = $('#panel-' + tab);
+  if (el) el.innerHTML = `<div class="box"><h3>需要连接</h3><p class="muted">请先在右上角粘贴 API Token 并点击「连接」。本地演示的 admin token 位于 <span class="mono">data/admin.token</span>，演示脚本会生成 <span class="mono">data/demo_keys.json</span>。</p></div>`;
+}
+
+// ---------------------------------------------------------------------------
+// 总览
+// ---------------------------------------------------------------------------
+async function loadOverview(){
+  try {
+    const o = await api('/api/overview');
+    const activeCount = o.policies.filter(p => p.active_version !== null).length;
+    const shadowCount = o.policies.filter(p => p.shadow_version !== null).length;
+    const actions = o.decisions.actions_total, total = Math.max(1, o.decisions.total);
+    const bars = ACTIONS.map(a => {
+      const n = actions[a] || 0;
+      return `<div class="bar-row"><span>${ACTION_LABEL[a]} <span class="muted">${a}</span></span><div class="bar"><i style="width:${Math.round(n/total*100)}%"></i></div><span class="right mono">${fmtNum(n)}</span></div>`;
+    }).join('');
+    const policyRows = o.policies.map(p => `<tr class="clickable" onclick="setTab('policies','${esc(p.name)}')">
+      <td><b>${esc(p.name)}</b><div class="muted small">${esc(p.description)}</div></td>
+      <td class="mono">${esc(p.event_type)}</td>
+      <td>${p.active_version !== null ? `<span class="badge b-green">v${p.active_version}</span>` : '<span class="badge b-gray">未生效</span>'}</td>
+      <td>${p.shadow_version !== null ? `<span class="badge b-amber">v${p.shadow_version}</span>` : '<span class="muted">-</span>'}</td>
+      <td class="muted">${fmtTime(p.updated_at)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">暂无策略</td></tr>';
+    const recentRows = o.decisions.recent.map(d => `<tr class="clickable" onclick="setTab('decisions','${esc(d.decision_id)}')">
+      <td class="mono">${esc(d.event_id)}</td><td>${esc(d.policy)}</td><td>${actionBadge(d.action)}</td>
+      <td class="mono">${d.risk_score}</td><td class="wrap">${(d.reason_codes||[]).map(c=>`<span class="badge b-gray">${esc(c)}</span>`).join(' ')||'<span class="muted">-</span>'}</td>
+      <td class="right mono">${fmtNum(d.amount)} ${esc(d.currency)}</td><td class="muted">${fmtTime(d.occurred_at)}</td>
+      <td>${d.shadow_changed ? '<span class="badge b-amber">影子分歧</span>' : ''}${d.case_id ? ' <span class="badge b-blue">有案件</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">暂无决策</td></tr>';
+    const reasonChips = o.decisions.top_reasons.map(r => `<span class="chip">${esc(r.code)} <b>${r.count}</b></span>`).join('') || '<span class="muted">暂无</span>';
+    $('#panel-overview').innerHTML = `
+      <div class="grid cards">
+        <div class="card"><div class="label">历史决策总数</div><div class="value">${fmtNum(o.decisions.total)}</div><div class="hint">非放行占比（拒/审）${fmtPct(o.decisions.non_allow_rate)}</div></div>
+        <div class="card ${o.cases.open ? 'warn' : 'good'}"><div class="label">待处理人工案件</div><div class="value">${o.cases.open}</div><div class="hint">未认领 ${o.cases.unassigned_open} · 确认欺诈率 ${o.cases.confirmed_fraud_rate === null ? '-' : fmtPct(o.cases.confirmed_fraud_rate)}</div></div>
+        <div class="card"><div class="label">策略 / 生效 / 影子</div><div class="value">${o.policies.length} <span class="muted" style="font-size:16px">/ ${activeCount} / ${shadowCount}</span></div><div class="hint">影子已评估 ${fmtNum(o.shadow.evaluated)} 次</div></div>
+        <div class="card ${o.shadow.disagreements ? 'warn' : ''}"><div class="label">影子版本分歧率</div><div class="value">${fmtPct(o.shadow.disagreement_rate)}</div><div class="hint">${fmtNum(o.shadow.disagreements)} / ${fmtNum(o.shadow.evaluated)} 结论不同</div></div>
+        <div class="card"><div class="label">引擎判定延迟 P95</div><div class="value">${o.latency_ms.p95.toFixed(2)}<span class="muted" style="font-size:14px"> ms</span></div><div class="hint">P50 ${o.latency_ms.p50.toFixed(2)} ms · 均值 ${o.latency_ms.avg.toFixed(2)} ms</div></div>
+        <div class="card"><div class="label">风险事件 / 审计条目</div><div class="value">${fmtNum(o.risk_events)}</div><div class="hint">审计哈希链 ${fmtNum(o.audit.entries)} 条 · 仿真 ${o.simulations} 次</div></div>
+      </div>
+      <div class="cols">
+        <div class="box"><h3>决策动作分布 <span class="sub">全量 ${fmtNum(o.decisions.total)} 笔 · 24h ${fmtNum(Object.values(o.decisions.actions_24h).reduce((a,b)=>a+b,0))} 笔</span></h3>${bars}
+          <div style="margin-top:12px"><div class="small muted" style="margin-bottom:6px;font-weight:600">高频原因码（最近 300 笔）</div><div class="chips">${reasonChips}</div></div>
+        </div>
+        <div class="box"><h3>名单与案件 <span class="sub">实时生效</span></h3>
+          <div class="kv">
+            <div><span>黑名单</span><b class="mono">${o.lists.blacklist}</b></div>
+            <div><span>白名单</span><b class="mono">${o.lists.whitelist}</b></div>
+            <div><span>灰名单</span><b class="mono">${o.lists.greylist}</b></div>
+            <div><span>待审核案件</span><b class="mono">${o.cases.open}</b></div>
+            <div><span>确认欺诈</span><b class="mono">${o.cases.by_status.confirmed_fraud}</b></div>
+            <div><span>误报结案</span><b class="mono">${o.cases.by_status.false_positive}</b></div>
+          </div>
+          <div class="empty" style="text-align:left;padding:10px 0 0">数据来自数据库实时聚合；进程内 HTTP 计数与延迟直方图见 <span class="mono">/metrics</span>。</div>
+        </div>
+      </div>
+      <div class="box"><h3>策略一览 <span class="sub">点击查看版本与仿真</span></h3><table><thead><tr><th>策略</th><th>事件类型</th><th>生效版本</th><th>影子版本</th><th>更新时间</th></tr></thead><tbody>${policyRows}</tbody></table></div>
+      <div class="box"><h3>最近决策 <span class="sub">点击查看完整判定轨迹</span></h3><table><thead><tr><th>事件 ID</th><th>策略</th><th>动作</th><th>分</th><th>原因码</th><th class="right">金额（分）</th><th>发生时间</th><th>标记</th></tr></thead><tbody>${recentRows}</tbody></table></div>`;
+  } catch(e) { toast(e.message, true); $('#panel-overview').innerHTML = `<div class="box"><h3>加载失败</h3><p class="muted">${esc(e.message)}</p></div>`; }
+}
+
+// ---------------------------------------------------------------------------
+// 决策
+// ---------------------------------------------------------------------------
+function decisionFormHtml(){
+  return `<div class="box"><h3>提交一笔风控决策 <span class="sub">真实写入决策流与风险事件历史</span></h3>
+    <div class="form-grid">
+      <div><label>event_type</label><select id="d-type"><option value="payment">payment</option><option value="login">login</option><option value="withdrawal">withdrawal</option></select></div>
+      <div><label>user_id</label><input id="d-user" value="u_demo_001"></div>
+      <div><label>device_id</label><input id="d-device" value="dev_demo_001"></div>
+      <div><label>ip</label><input id="d-ip" value="198.51.100.77"></div>
+      <div><label>card_id</label><input id="d-card" value="card_demo_001"></div>
+      <div><label>amount（分）</label><input id="d-amount" type="number" value="680000"></div>
+      <div><label>channel</label><select id="d-channel"><option value="app">app</option><option value="web">web</option><option value="mini">mini</option></select></div>
+      <div style="display:flex;align-items:flex-end"><button class="btn primary" onclick="submitDecision()">提交决策</button></div>
+    </div>
+    <div id="decision-result"></div>
+  </div>`;
+}
+function decisionViewHtml(d){
+  const mr = (d.matched_rules || []).map(r => `<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.name)}</td><td class="mono">${r.priority}</td><td class="mono">+${r.score}</td><td>${r.action ? actionBadge(r.action) : '<span class="muted">-</span>'}</td><td class="mono">${esc(r.reason_code)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">无规则命中</td></tr>';
+  const inds = Object.entries(d.indicators || {}).map(([k,v]) => `<span class="chip mono">${esc(k)} = ${esc(v)}</span>`).join('') || '<span class="muted">无指标</span>';
+  const sigs = Object.entries(d.signals || {}).map(([k,v]) => `<span class="chip mono">${esc(k)}: ${v ? 'true' : 'false'}</span>`).join('');
+  const shadow = d.shadow ? `<div class="box" style="margin-top:12px;box-shadow:none"><h3>影子版本对比 <span class="sub">v${d.shadow.version} 仅记录不影响本次返回</span></h3>
+      <div class="row">${d.shadow.would_change ? '<span class="badge b-amber">结论不同</span>' : '<span class="badge b-green">结论一致</span>'}
+      <span>影子动作 ${actionBadge(d.shadow.action)} · 分数 <b>${d.shadow.risk_score}</b></span>
+      <span class="chips">${(d.shadow.reason_codes||[]).map(c=>`<span class="badge b-gray">${esc(c)}</span>`).join(' ')}</span></div></div>` : '';
+  return `<div class="box" style="box-shadow:none;border-color:#bfdbfe;background:#f8fbff">
+    <div class="detail-head"><div><h2>${actionBadge(d.action)} <span class="mono" style="font-size:14px">${esc(d.decision_id)}</span></h2>
+      <div class="muted small" style="margin-top:4px">事件 ${esc(d.event_id)} · 策略 ${esc(d.policy)} v${d.policy_version} · 发生 ${fmtTime(d.occurred_at)} · 判定 ${d.latency_ms} ms ${d.replayed ? '· <span class="badge b-gray">幂等重放</span>' : ''}</div></div>
+      <div class="right"><div style="font-size:28px;font-weight:700">${d.risk_score}<span class="muted" style="font-size:13px"> / 100</span></div><div class="muted small">阈值 ${d.thresholds.challenge}/${d.thresholds.review}/${d.thresholds.reject}</div></div></div>
+    <div class="kv" style="margin-top:12px">
+      <div><span>阈值动作 / 规则动作</span>${actionBadge(d.threshold_action)} ${d.rule_action ? actionBadge(d.rule_action) : '<span class="muted">无显式规则动作</span>'}</div>
+      <div><span>原因码</span><span class="chips">${(d.reason_codes||[]).map(c=>`<span class="badge b-blue">${esc(c)}</span>`).join(' ')||'<span class="muted">-</span>'}</span></div>
+      <div><span>主体</span><span class="mono small">user=${esc(d.subject.user_id)} device=${esc(d.subject.device_id)} ip=${esc(d.subject.ip)} card=${esc(d.subject.card_id)}</span></div>
+      <div><span>金额</span><b class="mono">${fmtNum(d.amount)} ${esc(d.currency)}</b> <span class="muted">· ${esc(d.channel)}</span></div>
+    </div>
+    ${d.short_circuit ? `<p class="small" style="margin:10px 0 0"><span class="badge b-red">硬名单短路</span> 命中 ${esc(d.short_circuit)}，规则与指标未参与判定。</p>` : ''}
+    <div style="margin-top:10px"><div class="small muted" style="font-weight:600;margin-bottom:4px">滑窗指标（事件发生时间口径，不含本次）</div><div class="chips">${inds}</div></div>
+    <div style="margin-top:8px"><div class="small muted" style="font-weight:600;margin-bottom:4px">信号</div><div class="chips">${sigs}</div></div>
+    <table style="margin-top:12px"><thead><tr><th>规则</th><th>名称</th><th>优先级</th><th>分值</th><th>显式动作</th><th>原因码</th></tr></thead><tbody>${mr}</tbody></table>
+    ${shadow}
+  </div>`;
+}
+async function submitDecision(){
+  try {
+    const raw = {
+      event_id: 'ui-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+      event_type: $('#d-type').value,
+      subject: {user_id: $('#d-user').value.trim(), device_id: $('#d-device').value.trim(), ip: $('#d-ip').value.trim(), card_id: $('#d-card').value.trim()},
+      amount: Number($('#d-amount').value || 0), currency: 'CNY', channel: $('#d-channel').value
+    };
+    const d = await api('/api/v1/decisions', {method: 'POST', body: JSON.stringify(raw)});
+    $('#decision-result').innerHTML = decisionViewHtml(d);
+    toast('决策完成：' + (ACTION_LABEL[d.action] || d.action));
+    const listEl = $('#decision-list-box'); if (listEl) loadDecisionList();
+  } catch(e) { toast(e.message + (e.body && e.body.detail ? '：' + JSON.stringify(e.body.detail) : ''), true); }
+}
+async function loadDecisions(id){
+  const panel = $('#panel-decisions');
+  panel.innerHTML = `<div class="cols">${decisionFormHtml()}<div class="box" id="decision-detail-box"><h3>判定详情</h3><div class="empty">点击右侧/下方决策查看完整轨迹</div></div></div>
+    <div class="box" id="decision-list-box"><h3>决策流水 <span class="sub">按决策序号倒序</span></h3><div class="row" style="margin-bottom:10px"><select id="d-filter" onchange="S.decisionFilter=this.value;loadDecisionList()"><option value="">全部动作</option>${ACTIONS.map(a=>`<option value="${a}">${ACTION_LABEL[a]} (${a})</option>`).join('')}</select><button class="btn" onclick="loadDecisionList()">刷新</button></div><div id="decision-list"></div></div>`;
+  await loadDecisionList();
+  if (id) selectDecision(id);
+}
+async function loadDecisionList(){
+  try {
+    const q = S.decisionFilter ? ('?action=' + S.decisionFilter + '&limit=40') : '?limit=40';
+    const data = await api('/api/v1/decisions' + q);
+    const rows = data.items.map(d => `<tr class="clickable" onclick="selectDecision('${esc(d.decision_id)}')">
+      <td class="mono">${esc(d.event_id)}</td><td>${esc(d.policy)}<span class="muted"> v${d.policy_version}</span></td><td>${actionBadge(d.action)}</td>
+      <td class="mono">${d.risk_score}</td><td class="wrap">${(d.reason_codes||[]).map(c=>`<span class="badge b-gray">${esc(c)}</span>`).join(' ')||'<span class="muted">-</span>'}</td>
+      <td class="mono small">${esc(d.subject.user_id)} / ${esc(d.subject.device_id)}</td><td class="right mono">${fmtNum(d.amount)}</td>
+      <td class="muted small">${fmtTime(d.occurred_at)}</td><td>${d.shadow && d.shadow.would_change ? '<span class="badge b-amber">影子分歧</span> ' : ''}${d.case_id ? '<span class="badge b-blue">案件</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">暂无决策</td></tr>';
+    $('#decision-list').innerHTML = `<table><thead><tr><th>事件</th><th>策略</th><th>动作</th><th>分</th><th>原因码</th><th>主体</th><th class="right">金额（分）</th><th>时间</th><th>标记</th></tr></thead><tbody>${rows}</tbody></table><div class="muted small" style="margin-top:8px">共 ${data.total} 条，显示最近 ${data.items.length} 条</div>`;
+  } catch(e) { toast(e.message, true); }
+}
+async function selectDecision(id){
+  try {
+    const d = await api('/api/v1/decisions/' + encodeURIComponent(id));
+    S.decisionId = id;
+    $('#decision-detail-box').innerHTML = '<h3>判定详情</h3>' + decisionViewHtml(d) +
+      (d.case ? `<p class="small" style="margin-top:10px">关联案件 ${statusBadge(d.case.status)} <a href="#cases/${esc(d.case.id)}" onclick="setTab('cases','${esc(d.case.id)}');return false;">前往案件审核 →</a></p>` : '') +
+      `<details style="margin-top:10px"><summary class="muted small" style="cursor:pointer">原始事件载荷 payload</summary><pre class="json">${esc(JSON.stringify(d.payload, null, 2))}</pre></details>`;
+    history.replaceState(null, '', '#decisions/' + encodeURIComponent(id));
+  } catch(e) { toast(e.message, true); }
+}
+
+// ---------------------------------------------------------------------------
+// 策略版本
+// ---------------------------------------------------------------------------
+async function loadPolicies(policyName){
+  try {
+    const data = await api('/api/policies');
+    const items = data.items;
+    if (!policyName && items.length) policyName = items[0].name;
+    const left = items.map(p => `<div class="list-item ${p.name === policyName ? 'active' : ''}" onclick="setTab('policies','${esc(p.name)}')">
+      <div class="row spread"><b>${esc(p.name)}</b><span class="mono small muted">${esc(p.event_type)}</span></div>
+      <div class="muted small">${esc(p.description || '无描述')}</div>
+      <div class="chips" style="margin-top:6px"><span class="badge b-green">生效 ${p.active_version === null ? '-' : 'v' + p.active_version}</span><span class="badge b-amber">影子 ${p.shadow_version === null ? '-' : 'v' + p.shadow_version}</span><span class="badge b-blue">草稿 ${p.version_counts.draft}</span></div></div>`).join('') || '<div class="empty">暂无策略，请在右侧创建</div>';
+    const createForm = `<div class="box" style="margin-top:14px"><h3>新建策略</h3><div class="form-grid">
+        <div><label>策略名（小写字母/数字/下划线）</label><input id="p-name" placeholder="e.g. withdrawal_risk"></div>
+        <div><label>event_type</label><input id="p-event" placeholder="e.g. withdrawal"></div>
+        <div><label>描述</label><input id="p-desc" placeholder="策略用途"></div>
+        <div style="display:flex;align-items:flex-end"><button class="btn" onclick="createPolicy()">创建策略</button></div></div></div>`;
+    if (!policyName) {
+      $('#panel-policies').innerHTML = `<div class="split"><div><div class="box"><h3>策略列表</h3>${left}</div></div><div>${createForm}</div></div>`;
+      return;
+    }
+    S.policyName = policyName;
+    const p = await api('/api/policies/' + encodeURIComponent(policyName));
+    let spec = p.active ? p.active.spec : (p.shadow ? p.shadow.spec : (p.versions.length ? (await api(`/api/policies/${encodeURIComponent(policyName)}/versions/${p.versions[0].version}`)).spec : null));
+    if (S.policySpecView && S.policySpecView.policy === policyName) spec = S.policySpecView.spec;
+    const rows = p.versions.map(v => {
+      const btns = [];
+      if (v.status === 'draft') {
+        btns.push(`<button class="btn sm primary" onclick="publishVersion('${esc(v.version)}','active')">发布为生效</button>`);
+        btns.push(`<button class="btn sm" onclick="publishVersion('${esc(v.version)}','shadow')">发布为影子</button>`);
+        btns.push(`<button class="btn sm" onclick="editDraft('${esc(v.version)}')">编辑草稿</button>`);
+        btns.push(`<button class="btn sm danger" onclick="deleteDraft('${esc(v.version)}')">删除</button>`);
+      } else if (v.status === 'shadow') {
+        btns.push(`<button class="btn sm primary" onclick="promoteShadow()">提升为生效</button>`);
+      } else if (v.status === 'archived') {
+        btns.push(`<button class="btn sm" onclick="rollbackTo('${esc(v.version)}')">回滚到此版本</button>`);
+      }
+      btns.push(`<button class="btn sm" onclick="viewSpec('${esc(v.version)}')">查看 Spec</button>`);
+      btns.push(`<button class="btn sm" onclick="simulateVersion('${esc(v.version)}')">回放仿真</button>`);
+      return `<tr><td><b>v${v.version}</b></td><td>${statusBadge(v.status)}</td><td class="mono">r${v.revision}</td><td class="mono">${v.rule_count} 规则 / ${v.indicator_count} 指标</td><td class="muted small">${esc(v.note || '')}</td><td class="muted small">${fmtTime(v.created_at)}</td><td><div class="row" style="gap:4px">${btns.join('')}</div></td></tr>`;
+    }).join('');
+    const specTitle = S.policySpecView && S.policySpecView.policy === policyName ? `v${S.policySpecView.version} 的 Spec` : '当前生效版本 Spec';
+    const diffBlock = p.versions.length >= 2 ? `<div class="row" style="margin-top:12px"><span class="small muted">版本对比：</span><select id="diff-a">${p.versions.map(v=>`<option value="${v.version}">v${v.version}</option>`).join('')}</select><span>→</span><select id="diff-b">${p.versions.map(v=>`<option value="${v.version}">v${v.version}</option>`).join('')}</select><button class="btn sm" onclick="showDiff()">查看 diff</button></div><div id="diff-result"></div>` : '';
+    $('#panel-policies').innerHTML = `<div class="split">
+      <div><div class="box"><h3>策略列表</h3>${left}</div>${createForm}</div>
+      <div>
+        <div class="box"><div class="detail-head"><div><h2>${esc(p.name)} <span class="mono muted" style="font-size:13px">event_type=${esc(p.event_type)}</span></h2><div class="muted small">${esc(p.description)}</div></div>
+          <div class="chips"><span class="badge b-green">生效 ${p.active_version === null ? '-' : 'v' + p.active_version}</span><span class="badge b-amber">影子 ${p.shadow_version === null ? '-' : 'v' + p.shadow_version}</span></div></div>
+          <p class="small muted" style="margin:10px 0 0">生效版本不可修改；草稿可改（乐观并发 revision）→ 发布 → 历史版本归档；影子版本并行评估只记录不改变返回；「回滚」把某个归档版本重新指向生效。</p>
+        </div>
+        <div class="box"><h3>版本历史 <span class="sub">共 ${p.versions.length} 个版本</span></h3><table><thead><tr><th>版本</th><th>状态</th><th>修订</th><th>规模</th><th>备注</th><th>创建时间</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>${diffBlock}</div>
+        <div class="box"><h3>规则集 Spec <span class="sub">${esc(specTitle)}</span> <button class="btn sm" style="margin-left:auto" onclick="newDraftFromSpec()">基于当前 Spec 新建草稿</button></h3><pre class="json" id="spec-view" style="max-height:260px">${esc(JSON.stringify(spec, null, 2))}</pre>
+          <div id="draft-editor" style="margin-top:10px"></div></div>
+        <div class="box" id="policy-sim-box"><h3>回放仿真结果</h3><div class="empty">点击某个版本的「回放仿真」，按 as-of 还原历史事件重算候选规则集</div></div>
+      </div></div>`;
+  } catch(e) { toast(e.message, true); }
+}
+async function createPolicy(){
+  try {
+    const p = await api('/api/policies', {method:'POST', body: JSON.stringify({name: $('#p-name').value.trim(), event_type: $('#p-event').value.trim(), description: $('#p-desc').value.trim()})});
+    toast('已创建策略 ' + p.name); setTab('policies', p.name);
+  } catch(e) { toast(e.message, true); }
+}
+async function viewSpec(version){
+  try {
+    const v = await api(`/api/policies/${encodeURIComponent(S.policyName)}/versions/${version}`);
+    S.policySpecView = {policy: S.policyName, version: version, spec: v.spec};
+    const el = $('#spec-view'); if (el) el.textContent = JSON.stringify(v.spec, null, 2);
+    document.querySelector('#spec-view').previousElementSibling.querySelector('.sub').textContent = `v${version} 的 Spec`;
+  } catch(e) { toast(e.message, true); }
+}
+async function publishVersion(version, mode){
+  try {
+    await api(`/api/policies/${encodeURIComponent(S.policyName)}/versions/${version}/publish`, {method:'POST', body: JSON.stringify({mode})});
+    toast(mode === 'shadow' ? `v${version} 已发布为影子版本` : `v${version} 已发布为生效版本`); S.policySpecView = null; loadPolicies(S.policyName);
+  } catch(e) { toast(e.message, true); }
+}
+async function promoteShadow(){
+  if (!confirm('确认把影子版本提升为生效版本？原生效版本会被归档。')) return;
+  try { await api(`/api/policies/${encodeURIComponent(S.policyName)}/promote-shadow`, {method:'POST', body:'{}'}); toast('影子版本已提升为生效'); S.policySpecView = null; loadPolicies(S.policyName); }
+  catch(e) { toast(e.message, true); }
+}
+async function rollbackTo(version){
+  if (!confirm(`确认回滚到 v${version}？当前生效版本会被归档。`)) return;
+  try { await api(`/api/policies/${encodeURIComponent(S.policyName)}/rollback`, {method:'POST', body: JSON.stringify({version: Number(version)})}); toast(`已回滚到 v${version}`); S.policySpecView = null; loadPolicies(S.policyName); }
+  catch(e) { toast(e.message, true); }
+}
+async function deleteDraft(version){
+  if (!confirm(`删除草稿 v${version}？`)) return;
+  try { await api(`/api/policies/${encodeURIComponent(S.policyName)}/versions/${version}`, {method:'DELETE'}); toast('草稿已删除'); loadPolicies(S.policyName); }
+  catch(e) { toast(e.message, true); }
+}
+async function loadDraftIntoEditor(version, revision, spec, note){
+  S.policyDraft = {version, revision};
+  $('#draft-editor').innerHTML = `<div class="row spread"><b class="small">编辑草稿 v${version}（revision ${revision}）</b><div class="row"><input id="draft-note" placeholder="修改备注" value="${esc(note || '')}" style="width:180px"><button class="btn primary sm" onclick="saveDraft()">保存草稿</button><button class="btn sm" onclick="document.getElementById('draft-editor').innerHTML=''">取消</button></div></div>
+    <textarea id="draft-spec">${esc(JSON.stringify(spec, null, 2))}</textarea><div class="small muted" style="margin-top:4px">保存会校验规则集并自增 revision；提交时携带 expected_revision 防止并发覆盖。</div>`;
+}
+async function editDraft(version){
+  try { const v = await api(`/api/policies/${encodeURIComponent(S.policyName)}/versions/${version}`); loadDraftIntoEditor(version, v.revision, v.spec, v.note); }
+  catch(e) { toast(e.message, true); }
+}
+function newDraftFromSpec(){
+  let spec;
+  try { spec = JSON.parse($('#spec-view').textContent); } catch(e) { toast('Spec 不是合法 JSON', true); return; }
+  spec.description = '基于现有 Spec 的新草稿';
+  const p = {version: null, revision: 1};
+  S.policyDraft = p;
+  $('#draft-editor').innerHTML = `<div class="row spread"><b class="small">新建草稿（从右侧 Spec 复制，可编辑后创建）</b><div class="row"><input id="draft-note" placeholder="新版本备注" value="" style="width:180px"><button class="btn primary sm" onclick="createDraft()">创建草稿</button></div></div><textarea id="draft-spec">${esc(JSON.stringify(spec, null, 2))}</textarea>`;
+}
+async function createDraft(){
+  try {
+    const spec = JSON.parse($('#draft-spec').value);
+    const created = await api(`/api/policies/${encodeURIComponent(S.policyName)}/versions`, {method:'POST', body: JSON.stringify({spec, note: $('#draft-note') ? $('#draft-note').value : ''})});
+    toast(`已创建草稿 v${created.version}`); S.policySpecView = null; S.policyDraft = null; S.policySim = null; loadPolicies(S.policyName);
+  } catch(e) { toast(e instanceof SyntaxError ? 'JSON 解析失败：' + e.message : (e.message + (e.body && e.body.detail ? '：' + JSON.stringify(e.body.detail.errors || e.body.detail) : '')), true); }
+}
+async function saveDraft(){
+  if (!S.policyDraft || !S.policyDraft.version) return;
+  try {
+    const spec = JSON.parse($('#draft-spec').value);
+    const updated = await api(`/api/policies/${encodeURIComponent(S.policyName)}/versions/${S.policyDraft.version}`, {method:'PUT', body: JSON.stringify({spec, note: $('#draft-note').value, expected_revision: S.policyDraft.revision})});
+    toast(`草稿 v${updated.version} 已保存（revision ${updated.revision}）`); S.policySpecView = null; loadPolicies(S.policyName);
+  } catch(e) { toast(e instanceof SyntaxError ? 'JSON 解析失败：' + e.message : (e.message + (e.body && e.body.detail ? '：' + JSON.stringify(e.body.detail.errors || e.body.detail) : '')), true); }
+}
+async function showDiff(){
+  try {
+    const a = $('#diff-a').value, b = $('#diff-b').value;
+    const d = await api(`/api/policies/${encodeURIComponent(S.policyName)}/diff?v1=${a}&v2=${b}`);
+    const ruleChanges = d.rules.changed.map(c => `<div class="small"><b class="mono">${esc(c.id)}</b>：${Object.entries(c.changes).map(([k,v]) => `${esc(k)} <span class="mono">${esc(JSON.stringify(v.from))}</span> → <span class="mono">${esc(JSON.stringify(v.to))}</span>`).join('；')}</div>`).join('') || '<span class="muted small">无字段变化</span>';
+    $('#diff-result').innerHTML = `<div class="box" style="box-shadow:none;margin-top:10px"><div class="small">指纹${d.same_fingerprint ? '一致' : '不同'} · 阈值变化：<b>${d.thresholds.changed.join(', ') || '无'}</b> · 新增规则：${d.rules.added.map(r=>`<span class="badge b-green">${esc(r.id)}</span>`).join(' ')||'无'} · 删除规则：${d.rules.removed.map(r=>`<span class="badge b-red">${esc(r.id)}</span>`).join(' ')||'无'} · 重排：${d.rules.reordered ? '是' : '否'}</div>
+      <div style="margin-top:8px">${ruleChanges}</div>
+      <div class="small muted" style="margin-top:6px">指标新增：${d.indicators.added.join(', ') || '无'}；删除：${d.indicators.removed.join(', ') || '无'}；变更：${d.indicators.changed.map(i=>i.name).join(', ') || '无'}</div></div>`;
+  } catch(e) { toast(e.message, true); }
+}
+async function simulateVersion(version){
+  try {
+    const sim = await api(`/api/policies/${encodeURIComponent(S.policyName)}/versions/${version}/simulate`, {method:'POST', body: JSON.stringify({sample_size: 200})});
+    S.policySim = sim;
+    const s = sim.summary;
+    const samples = sim.samples.map(x => `<tr><td class="mono">${esc(x.event_id)}</td><td>${actionBadge(x.old_action)} <span class="mono">${x.old_score}</span></td><td>${actionBadge(x.new_action)} <span class="mono">${x.new_score}</span></td><td class="wrap small">${(x.new_reasons||[]).map(c=>`<span class="badge b-gray">${esc(c)}</span>`).join(' ')}</td><td class="right mono">${fmtNum(x.amount)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">没有发生变化的样本</td></tr>';
+    $('#policy-sim-box').innerHTML = `<h3>回放仿真结果 <span class="sub">候选 v${sim.version} · 样本 ${s.total} 条历史决策 · as-of 还原</span><a href="#simulations/${esc(sim.simulation_id)}" onclick="setTab('simulations','${esc(sim.simulation_id)}');return false;" class="small">查看完整记录 →</a></h3>
+      <div class="kv"><div><span>结论变化</span><b>${s.changed} / ${s.total}</b>（${fmtPct(s.change_rate)}）</div><div><span>趋严 / 趋松</span><b>${s.upgraded} / ${s.downgraded}</b></div><div><span>平均分变化</span><b>${s.avg_score_delta > 0 ? '+' : ''}${s.avg_score_delta}</b></div><div><span>动作净变化</span><span class="mono small">${ACTIONS.map(a=>`${a}: ${s.delta_by_action[a] >= 0 ? '+' : ''}${s.delta_by_action[a]}`).join(' · ')}</span></div></div>
+      <div class="small muted" style="margin-top:8px">新增原因码：${s.added_reason_codes.map(r=>`${esc(r.code)}×${r.count}`).join('，') || '无'}</div>
+      <table style="margin-top:10px"><thead><tr><th>事件</th><th>原判定</th><th>候选判定</th><th>候选原因码</th><th class="right">金额（分）</th></tr></thead><tbody>${samples}</tbody></table>`;
+    toast(`回放完成：${s.changed} 条结论发生变化`);
+  } catch(e) { toast(e.message, true); }
+}
+
+// ---------------------------------------------------------------------------
+// 名单
+// ---------------------------------------------------------------------------
+const LIST_TYPES = ['blacklist','whitelist','greylist'];
+const ENTITY_TYPES = ['user','device','ip','card'];
+async function loadLists(){
+  try {
+    const q = S.listFilter ? ('?include_inactive=true&limit=100&list_type=' + S.listFilter) : '?include_inactive=true&limit=100';
+    const data = await api('/api/lists' + q);
+    const chips = ['', ...LIST_TYPES].map(t => `<button class="chip ${S.listFilter === t ? 'active' : ''}" onclick="S.listFilter='${t}';loadLists()">${t || '全部'}</button>`).join('');
+    const rows = data.items.map(e => `<tr><td>${listBadge(e.list_type)}</td><td class="mono">${esc(e.entity_type)}</td><td class="mono">${esc(e.entity_value)}</td><td class="wrap small">${esc(e.reason || '-')}</td><td class="small muted">${esc(e.source)}${e.case_id ? ' · <a href="#cases/' + esc(e.case_id) + '" onclick="setTab(\'cases\',\'' + esc(e.case_id) + '\');return false;">案件</a>' : ''}</td><td class="small muted">${e.expires_at ? fmtTime(e.expires_at) : '永久'}</td><td>${e.active ? '<span class="badge b-green">生效</span>' : '<span class="badge b-gray">已失效</span>'}</td><td>${e.active ? `<button class="btn sm danger" onclick="revokeList('${esc(e.id)}')">撤销</button>` : `<span class="muted small">${e.revoked_by || ''}</span>`}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">暂无名单项</td></tr>';
+    $('#panel-lists').innerHTML = `<div class="box"><h3>新增名单项 <span class="sub">黑名单/白名单命中直接短路；灰名单只提供 signals.greylist 信号</span></h3>
+      <div class="form-grid">
+        <div><label>list_type</label><select id="l-type">${LIST_TYPES.map(t=>`<option value="${t}">${t}</option>`).join('')}</select></div>
+        <div><label>entity_type</label><select id="l-entity">${ENTITY_TYPES.map(t=>`<option value="${t}">${t}</option>`).join('')}</select></div>
+        <div><label>entity_value</label><input id="l-value" placeholder="用户 / 设备 / IP / 卡号"></div>
+        <div><label>原因</label><input id="l-reason" placeholder="可选"></div>
+        <div><label>TTL（秒，可选）</label><input id="l-ttl" type="number" min="1" placeholder="留空=永久"></div>
+        <div style="display:flex;align-items:flex-end"><button class="btn primary" onclick="addList()">添加</button></div>
+      </div></div>
+      <div class="box"><h3>名单列表 <span class="sub">共 ${data.total} 条（含已失效）</span></h3><div class="chips" style="margin-bottom:10px">${chips}</div>
+      <table><thead><tr><th>类型</th><th>实体类型</th><th>实体值</th><th>原因</th><th>来源</th><th>过期时间</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  } catch(e) { toast(e.message, true); }
+}
+async function addList(){
+  try {
+    const body = {list_type: $('#l-type').value, entity_type: $('#l-entity').value, entity_value: $('#l-value').value.trim(), reason: $('#l-reason').value.trim()};
+    if ($('#l-ttl').value) body.ttl_seconds = Number($('#l-ttl').value);
+    const e = await api('/api/lists', {method:'POST', body: JSON.stringify(body)});
+    toast(`已添加 ${e.list_type}：${e.entity_value}`); loadLists();
+  } catch(e) { toast(e.message + (e.body && e.body.detail ? '：' + JSON.stringify(e.body.detail) : ''), true); }
+}
+async function revokeList(id){
+  try { await api('/api/lists/' + encodeURIComponent(id), {method:'DELETE'}); toast('已撤销名单项'); loadLists(); }
+  catch(e) { toast(e.message, true); }
+}
+
+// ---------------------------------------------------------------------------
+// 案件
+// ---------------------------------------------------------------------------
+async function loadCases(caseId){
+  try {
+    const status = S.caseFilter;
+    const q = '?limit=100' + (status ? '&status=' + status : '');
+    const data = await api('/api/cases' + q);
+    const chips = [['open','待审核'],['confirmed_fraud','确认欺诈'],['false_positive','误报'],['','全部']].map(([v,l]) => `<button class="chip ${S.caseFilter === v ? 'active' : ''}" onclick="S.caseFilter='${v}';loadCases()">${l}</button>`).join('');
+    const left = data.items.map(c => `<div class="list-item ${c.id === caseId ? 'active' : ''}" onclick="setTab('cases','${esc(c.id)}')">
+      <div class="row spread"><b class="mono small">${esc(c.id)}</b>${statusBadge(c.status)}</div>
+      <div class="small" style="margin-top:4px">${esc(c.policy)} · <span class="mono">${esc(c.decision.event_id)}</span> · ${fmtNum(c.decision.amount)} ${esc(c.decision.currency)}</div>
+      <div class="muted small">${(c.decision.reason_codes||[]).join(', ')} · 审核员：${esc(c.assignee || '未认领')}</div></div>`).join('') || '<div class="empty">该状态下暂无案件</div>';
+    let right = '<div class="box"><h3>案件详情</h3><div class="empty">点击左侧案件查看判定依据并审核</div></div>';
+    if (caseId) {
+      const c = await api('/api/cases/' + encodeURIComponent(caseId));
+      S.caseDetail = c;
+      const d = c.decision;
+      right = `<div class="box"><div class="detail-head"><div><h2>案件 <span class="mono" style="font-size:15px">${esc(c.id)}</span> ${statusBadge(c.status)}</h2>
+          <div class="muted small">策略 ${esc(c.policy)} · 审核员 ${esc(c.assignee || '未认领')} · 创建 ${fmtTime(c.created_at)}${c.resolved_at ? ' · 结案 ' + fmtTime(c.resolved_at) + ' by ' + esc(c.resolved_by) : ''}</div></div>
+          <div class="row">${c.status === 'open' && c.assignee !== 'analyst' ? `<button class="btn" onclick="claimCase('${esc(c.id)}')">认领案件</button>` : ''}</div></div>
+          ${c.status === 'open' ? caseResolveForm(c) : `<div class="box" style="box-shadow:none;margin-top:12px"><b>结案结论：</b>${statusBadge(c.resolution)} <span class="small muted">${esc(c.note || '无备注')}</span></div>`}
+          ${c.blacklist_entries && c.blacklist_entries.length ? `<div style="margin-top:10px"><div class="small muted" style="font-weight:600">本案关联拉黑</div><div class="chips" style="margin-top:4px">${c.blacklist_entries.map(e=>`<span class="chip mono">${esc(e.entity_type)}:${esc(e.entity_value)}</span>`).join('')}</div></div>` : ''}
+        </div>${decisionViewHtml(d)}`;
+    }
+    $('#panel-cases').innerHTML = `<div class="split"><div><div class="box"><h3>案件队列 <span class="sub">review 决策自动生成</span></h3><div class="chips" style="margin-bottom:10px">${chips}</div>${left}</div></div><div>${right}</div></div>`;
+  } catch(e) { toast(e.message, true); }
+}
+function caseResolveForm(c){
+  const d = c.decision, subj = d.subject;
+  const boxes = ['user','device','ip','card'].map(t => { const v = {user:subj.user_id, device:subj.device_id, ip:subj.ip, card:subj.card_id}[t]; return v ? `<label class="small" style="margin-right:10px"><input type="checkbox" class="bl-${t}" value="${t}" ${t==='user'||t==='device' ? 'checked' : ''}> 拉黑 ${t}（${esc(v)}）</label>` : ''; }).join('');
+  return `<div class="box" style="box-shadow:none;margin-top:12px;background:#f8fafc"><h3>审核结案</h3>
+    <div class="row"><select id="c-resolution"><option value="confirmed_fraud">confirmed_fraud（确认欺诈）</option><option value="false_positive">false_positive（误报）</option></select><input id="c-note" placeholder="审核备注" style="flex:1;min-width:180px"><button class="btn primary" onclick="resolveCase('${esc(c.id)}')">提交结案</button></div>
+    <div style="margin-top:8px">${boxes || '<span class="muted small">该决策主体没有可拉黑的实体</span>'}</div>
+    <div class="muted small" style="margin-top:4px">选择「确认欺诈」时，勾选的实体将写入黑名单；后续命中会直接被硬名单短路。</div></div>`;
+}
+async function claimCase(caseId){
+  try { await api(`/api/cases/${encodeURIComponent(caseId)}/claim`, {method:'POST', body:'{}'}); toast('已认领案件'); loadCases(caseId); }
+  catch(e) { toast(e.message, true); }
+}
+async function resolveCase(caseId){
+  try {
+    const resolution = $('#c-resolution').value;
+    const blacklist = ['user','device','ip','card'].filter(t => { const el = document.querySelector('.bl-' + t); return el && el.checked; });
+    const body = {resolution, note: $('#c-note').value.trim()};
+    if (resolution === 'confirmed_fraud' && blacklist.length) body.blacklist = blacklist;
+    const out = await api(`/api/cases/${encodeURIComponent(caseId)}/resolve`, {method:'POST', body: JSON.stringify(body)});
+    toast('已结案：' + resolution + (out.blacklist_added.length ? `，新增 ${out.blacklist_added.length} 条黑名单` : ''));
+    loadCases(caseId);
+  } catch(e) { toast(e.message + (e.body && e.body.detail ? '：' + JSON.stringify(e.body.detail) : ''), true); }
+}
+
+// ---------------------------------------------------------------------------
+// 回放仿真
+// ---------------------------------------------------------------------------
+async function loadSimulations(simId){
+  try {
+    const data = await api('/api/simulations?limit=50');
+    if (!simId && data.items.length) simId = data.items[0].simulation_id;
+    const left = data.items.map(s => `<div class="list-item ${s.simulation_id === simId ? 'active' : ''}" onclick="setTab('simulations','${esc(s.simulation_id)}')">
+      <div class="row spread"><b>${esc(s.policy)} <span class="muted">v${s.version}</span></b><span class="badge ${s.summary.changed ? 'b-amber' : 'b-green'}">变化 ${s.summary.changed}/${s.summary.total}</span></div>
+      <div class="muted small">${esc(s.created_by)} · ${fmtTime(s.created_at)} · ${esc(s.simulation_id)}</div></div>`).join('') || '<div class="empty">暂无仿真记录，可在「策略版本」中对任意版本发起回放仿真</div>';
+    let right = '<div class="box"><h3>仿真详情</h3><div class="empty">点击左侧仿真记录查看</div></div>';
+    if (simId) {
+      const sim = await api('/api/simulations/' + encodeURIComponent(simId));
+      const s = sim.summary;
+      const transitions = Object.entries(s.by_transition).map(([k,v]) => `<span class="chip mono">${esc(k)} × ${v}</span>`).join(' ') || '<span class="muted">无</span>';
+      const matrixRows = ACTIONS.map(old => `<tr><td>${actionBadge(old)}</td>${ACTIONS.map(n => `<td class="mono">${s.matrix[old][n] || 0}</td>`).join('')}<td class="mono right">${s.stored_action_counts[old] || 0}</td></tr>`).join('') + `<tr><td class="muted small">候选合计</td>${ACTIONS.map(n => `<td class="mono"><b>${s.candidate_action_counts[n] || 0}</b></td>`).join('')}<td class="right mono">${s.total}</td></tr>`;
+      const samples = sim.samples.map(x => `<tr><td class="mono">${esc(x.event_id)}</td><td class="mono small">${esc(x.subject.user_id)}</td><td>${actionBadge(x.old_action)} <span class="mono">${x.old_score}</span></td><td>${actionBadge(x.new_action)} <span class="mono">${x.new_score}</span></td><td class="wrap">${(x.new_reasons||[]).map(c=>`<span class="badge b-gray">${esc(c)}</span>`).join(' ')}</td><td class="right mono">${fmtNum(x.amount)}</td><td class="muted small">${fmtTime(x.occurred_at)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">没有变化的样本</td></tr>';
+      right = `<div class="box"><div class="detail-head"><div><h2>${esc(sim.policy)} · 候选 v${sim.version} <span class="muted" style="font-size:14px">对比基线 v${s.baseline_versions.join(', ') || '-'}（当时生效版本）</span></h2>
+          <div class="muted small">${esc(sim.simulation_id)} · ${esc(sim.created_by)} · ${fmtTime(sim.created_at)} · 样本 ${s.total} 条</div></div><div class="chips">${s.policy_active_version !== null ? `<span class="badge b-green">生效 v${s.policy_active_version}</span>` : ''}${s.policy_shadow_version !== null ? `<span class="badge b-amber">影子 v${s.policy_shadow_version}</span>` : ''}</div></div>
+          <div class="grid cards" style="margin-top:12px">
+            <div class="card"><div class="label">结论变化</div><div class="value">${s.changed}</div><div class="hint">变化率 ${fmtPct(s.change_rate)}</div></div>
+            <div class="card ${s.upgraded ? 'warn' : ''}"><div class="label">趋严（动作升级）</div><div class="value">${s.upgraded}</div><div class="hint">放行→挑战/审核/拒绝 等</div></div>
+            <div class="card"><div class="label">趋松（动作降级）</div><div class="value">${s.downgraded}</div><div class="hint">审核/拒绝→放行 等</div></div>
+            <div class="card"><div class="label">平均分变化</div><div class="value">${s.avg_score_delta > 0 ? '+' : ''}${s.avg_score_delta}</div><div class="hint">候选 − 历史</div></div>
+          </div>
+          <div style="margin-top:12px"><div class="small muted" style="font-weight:600;margin-bottom:4px">迁移路径</div><div class="chips">${transitions}</div></div>
+          <div class="cols" style="margin-top:12px"><div><div class="small muted" style="font-weight:600;margin-bottom:4px">动作迁移矩阵（行=历史，列=候选）</div><table><thead><tr><th>历史 \\ 候选</th>${ACTIONS.map(a=>`<th>${a}</th>`).join('')}<th class="right">历史合计</th></tr></thead><tbody>${matrixRows}</tbody></table></div>
+          <div><div class="small muted" style="font-weight:600;margin-bottom:4px">新增原因码</div><div class="chips">${s.added_reason_codes.map(r=>`<span class="chip">${esc(r.code)} <b>${r.count}</b></span>`).join('') || '<span class="muted small">无</span>'}</div>
+          <div class="small muted" style="margin-top:10px">仿真按历史事件发生时间还原名单与滑窗指标（cutoff 排除自身及之后写入的事件），不修改任何真实决策。</div></div></div>
+        </div>
+        <div class="box"><h3>发生变化的样本 <span class="sub">最多展示 30 条</span></h3><table><thead><tr><th>事件</th><th>用户</th><th>原判定</th><th>候选判定</th><th>候选原因码</th><th class="right">金额（分）</th><th>发生时间</th></tr></thead><tbody>${samples}</tbody></table></div>`;
+    }
+    $('#panel-simulations').innerHTML = `<div class="split"><div><div class="box"><h3>仿真记录 <span class="sub">共 ${data.total} 条</span></h3>${left}</div></div><div>${right}</div></div>`;
+  } catch(e) { toast(e.message, true); }
+}
+
+// ---------------------------------------------------------------------------
+// 审计
+// ---------------------------------------------------------------------------
+async function loadAudit(){
+  try {
+    const data = await api('/api/audit?limit=100');
+    const rows = data.items.map(a => `<tr><td class="mono">${a.seq}</td><td class="muted small">${fmtTime(a.ts)}</td><td>${esc(a.actor)}</td><td><span class="badge b-blue">${esc(a.action)}</span></td><td class="mono small">${esc(a.object_type)}</td><td class="mono small wrap">${esc(a.object_id)}</td><td class="mono small wrap">${esc(JSON.stringify(a.detail))}</td><td class="mono small muted">${esc(a.hash.slice(0, 10))}…</td></tr>`).join('') || '<tr><td colspan="8" class="empty">暂无审计记录</td></tr>';
+    $('#panel-audit').innerHTML = `<div class="box"><div class="row spread"><h3 style="margin:0">审计哈希链 <span class="sub">策略发布、名单变更、案件结案、仿真、密钥管理均入链</span></h3><button class="btn primary" onclick="verifyAudit()">校验哈希链</button></div><div id="audit-verify" style="margin-top:10px"></div>
+      <table style="margin-top:10px"><thead><tr><th>#</th><th>时间</th><th>操作者</th><th>动作</th><th>对象类型</th><th>对象</th><th>detail</th><th>hash</th></tr></thead><tbody>${rows}</tbody></table><div class="muted small" style="margin-top:8px">共 ${data.total} 条，显示最近 ${data.items.length} 条</div></div>`;
+  } catch(e) { toast(e.message, true); }
+}
+async function verifyAudit(){
+  try {
+    const r = await api('/api/audit/verify');
+    $('#audit-verify').innerHTML = r.ok ? `<span class="badge b-green">链路完整</span> <span class="small muted">已校验 ${r.checked} 条，链头 ${esc(r.head.slice(0, 16))}…</span>` : `<span class="badge b-red">链路断裂</span> <span class="small muted">断点序号 ${r.broken_at}（已校验 ${r.checked} 条）</span>`;
+  } catch(e) { toast(e.message, true); }
+}
+
+// ---------------------------------------------------------------------------
+// 启动
+// ---------------------------------------------------------------------------
+(function init(){
+  const params = new URLSearchParams(location.search);
+  if (params.get('token')) S.token = params.get('token');
+  const saved = localStorage.getItem('auspex_token');
+  if (!S.token) S.token = saved || '';
+  if ($('#token')) $('#token').value = S.token;
+  const parsed = parseHash();
+  let tab = parsed.tab || params.get('tab') || 'overview';
+  if (!document.getElementById('panel-' + tab)) tab = 'overview';
+  S.tab = tab;
+  if (S.token && !params.get('token')) localStorage.setItem('auspex_token', S.token);
+  $$('.tab').forEach(t => t.addEventListener('click', () => setTab(t.dataset.tab, null)));
+  $('#connect').addEventListener('click', async () => {
+    S.token = $('#token').value.trim();
+    localStorage.setItem('auspex_token', S.token);
+    S.policySpecView = null; S.policySim = null; S.policyDraft = null;
+    try { const me = await api('/api/me'); toast(`已连接：${me.name}（${me.scopes.join(', ')}）`); refreshTab(S.tab, parsed.id); }
+    catch(e) { toast('连接失败：' + e.message, true); }
+  });
+  window.addEventListener('popstate', () => { const p = parseHash(); const tab = p.tab || 'overview'; S.tab = tab; $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab)); $$('.panel').forEach(x => x.classList.toggle('active', x.id === 'panel-' + tab)); refreshTab(tab, p.id); });
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  $$('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+  refreshTab(tab, parsed.id);
+})();
+</script>
+</body>
+</html>

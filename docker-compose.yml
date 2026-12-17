@@ -1,0 +1,25 @@
+services:
+  auspex:
+    build: .
+    image: auspex-risk:1.0.0
+    ports:
+      - "8080:8080"
+    environment:
+      AUSPEX_DB: /data/auspex.db
+      AUSPEX_TOKEN_FILE: /data/admin.token
+      AUSPEX_WORKER: "1"
+      AUSPEX_WORKER_INTERVAL: "0.5"
+      AUSPEX_RATE_CAPACITY: "1200"
+      AUSPEX_RATE_REFILL: "600"
+    volumes:
+      - auspex-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2).status==200 else 1)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  auspex-data: {}
